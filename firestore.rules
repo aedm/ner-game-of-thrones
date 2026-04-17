@@ -1,0 +1,83 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isSelf(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isOrganizer() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/organizers/$(request.auth.uid));
+    }
+
+    function unchanged(field) {
+      return request.resource.data[field] == resource.data[field];
+    }
+
+    // Organizer registry. Readable by any signed-in user so the client can
+    // show admin controls. Only writable through the Firebase console / Admin
+    // SDK during initial bootstrap.
+    match /organizers/{uid} {
+      allow read: if isSignedIn();
+      allow write: if false;
+    }
+
+    match /users/{uid} {
+      allow read: if isSignedIn();
+
+      allow create: if isSelf(uid)
+        && request.resource.data.score == 0
+        && request.resource.data.totalBets == 0
+        && request.resource.data.displayName is string
+        && request.resource.data.email is string;
+
+      // User may edit their own profile data but cannot change their score.
+      allow update: if isSelf(uid) && unchanged('score');
+
+      // Organizer may adjust any field (needed when resolving events).
+      allow update: if isOrganizer();
+
+      allow delete: if false;
+    }
+
+    match /events/{eventId} {
+      allow read: if isSignedIn();
+
+      allow create: if isOrganizer()
+        && request.resource.data.status == 'open'
+        && request.resource.data.outcome == null
+        && request.resource.data.resolvedAt == null
+        && request.resource.data.resolvedBy == null
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 140
+        && request.resource.data.description is string
+        && request.resource.data.description.size() <= 1000;
+
+      allow update: if isOrganizer();
+      allow delete: if isOrganizer();
+
+      match /bets/{betUid} {
+        allow read: if isSignedIn();
+
+        allow create: if isSelf(betUid)
+          && (request.resource.data.choice == 'yes'
+              || request.resource.data.choice == 'no')
+          && request.resource.data.awardedPoints == null
+          && get(/databases/$(database)/documents/events/$(eventId)).data.status == 'open';
+
+        // Users cannot retract or change a bet once placed. Organizer updates
+        // awardedPoints during resolution.
+        allow update: if isOrganizer();
+        allow delete: if isOrganizer();
+      }
+    }
+  }
+}
