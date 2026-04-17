@@ -1,0 +1,41 @@
+name: Bootstrap organizer
+
+on:
+  workflow_dispatch:
+    inputs:
+      uid:
+        description: Firestore user uid to promote (or demote)
+        required: true
+        type: string
+      action:
+        description: Add or remove the organizer role
+        required: true
+        default: add
+        type: choice
+        options:
+          - add
+          - remove
+
+jobs:
+  bootstrap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Write service account credentials
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$HOME/sa.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$HOME/sa.json" >> "$GITHUB_ENV"
+      - name: Run bootstrap script
+        env:
+          TARGET_UID: ${{ inputs.uid }}
+          TARGET_ACTION: ${{ inputs.action }}
+          FIREBASE_PROJECT_ID: ner-dead-pool
+        run: node scripts/bootstrap-organizer.mjs
