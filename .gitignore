@@ -8,7 +8,6 @@ coverage
 firebase-debug.log
 firestore-debug.log
 ui-debug.log
-.env
 .env.local
 .env.*.local
 .DS_Store
