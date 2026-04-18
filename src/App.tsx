@@ -1,4 +1,9 @@
-import { signInWithGoogle, signOutUser } from "./lib/auth";
+import { useEffect, useState } from "react";
+import {
+  consumePendingRedirect,
+  signInWithGoogle,
+  signOutUser,
+} from "./lib/auth";
 import { useFirebase } from "./lib/context";
 import { useAuth } from "./hooks/useAuth";
 import { useEvents } from "./hooks/useEvents";
@@ -18,11 +23,22 @@ export function App() {
   const isOrganizer = useIsOrganizer(user?.uid ?? null);
   const { events, loading: eventsLoading } = useEvents();
   const { entries, loading: leaderboardLoading } = useLeaderboard();
+  const [signInError, setSignInError] = useState<string | null>(null);
 
-  const handleSignIn = () =>
-    signInWithGoogle(auth, googleProvider).catch((err) => {
-      console.error("Sign-in failed", err);
+  useEffect(() => {
+    consumePendingRedirect(auth).catch((err) => {
+      setSignInError(formatAuthError(err));
     });
+  }, [auth]);
+
+  const handleSignIn = async () => {
+    setSignInError(null);
+    try {
+      await signInWithGoogle(auth, googleProvider);
+    } catch (err) {
+      setSignInError(formatAuthError(err));
+    }
+  };
   const handleSignOut = () => signOutUser(auth);
 
   if (authLoading) {
@@ -41,6 +57,11 @@ export function App() {
         onSignIn={handleSignIn}
         onSignOut={handleSignOut}
       />
+      {signInError && (
+        <p className="error" role="alert" data-testid="sign-in-error">
+          Bejelentkezési hiba: {signInError}
+        </p>
+      )}
       {!user ? (
         <main>
           <LoginView onSignIn={handleSignIn} />
@@ -82,4 +103,22 @@ export function App() {
       </footer>
     </div>
   );
+}
+
+function formatAuthError(err: unknown): string {
+  if (!err) return "Ismeretlen hiba.";
+  if (typeof err === "object" && err !== null) {
+    const e = err as { code?: string; message?: string };
+    if (e.code === "auth/operation-not-allowed") {
+      return "A Google-bejelentkezés nincs engedélyezve a Firebase projekten.";
+    }
+    if (e.code === "auth/unauthorized-domain") {
+      return "Ez a domain nincs engedélyezve a Firebase Auth beállításaiban.";
+    }
+    if (e.code === "auth/popup-blocked") {
+      return "A böngésző blokkolta a bejelentkezési popupot.";
+    }
+    if (e.message) return `${e.message}${e.code ? ` (${e.code})` : ""}`;
+  }
+  return String(err);
 }
