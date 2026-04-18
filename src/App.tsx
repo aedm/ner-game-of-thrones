@@ -24,11 +24,17 @@ export function App() {
   const { events, loading: eventsLoading } = useEvents();
   const { entries, loading: leaderboardLoading } = useLeaderboard();
   const [signInError, setSignInError] = useState<string | null>(null);
+  const [redirectStatus, setRedirectStatus] = useState<string>("checking");
 
   useEffect(() => {
-    consumePendingRedirect(auth).catch((err) => {
-      setSignInError(formatAuthError(err));
-    });
+    consumePendingRedirect(auth)
+      .then((u) => {
+        setRedirectStatus(u ? `signed-in:${u.uid}` : "no-pending-redirect");
+      })
+      .catch((err) => {
+        setRedirectStatus(`error:${formatAuthError(err)}`);
+        setSignInError(formatAuthError(err));
+      });
   }, [auth]);
 
   const handleSignIn = async () => {
@@ -62,6 +68,10 @@ export function App() {
           Bejelentkezési hiba: {signInError}
         </p>
       )}
+      <p className="muted" data-testid="auth-debug" style={{ fontSize: "0.75rem" }}>
+        auth: {user ? `signed-in (${user.uid})` : "signed-out"} ·
+        redirect: {redirectStatus}
+      </p>
       {!user ? (
         <main>
           <LoginView onSignIn={handleSignIn} />

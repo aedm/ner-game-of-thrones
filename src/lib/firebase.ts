@@ -1,8 +1,10 @@
 import { initializeApp, type FirebaseApp } from "firebase/app";
 import {
+  browserLocalPersistence,
   connectAuthEmulator,
   getAuth,
   GoogleAuthProvider,
+  setPersistence,
   type Auth,
 } from "firebase/auth";
 import {
@@ -32,6 +34,9 @@ export function initFirebase(): FirebaseBundle {
     appId: env.VITE_FIREBASE_APP_ID,
   });
   const auth = getAuth(app);
+  setPersistence(auth, browserLocalPersistence).catch((err) => {
+    console.warn("Failed to set local auth persistence", err);
+  });
   const db = getFirestore(app);
   const googleProvider = new GoogleAuthProvider();
   if (env.VITE_USE_EMULATOR === "true") {
