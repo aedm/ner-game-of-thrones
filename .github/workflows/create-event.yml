@@ -1,0 +1,46 @@
+name: Create event
+
+on:
+  workflow_dispatch:
+    inputs:
+      title:
+        description: Event title
+        required: true
+        type: string
+      description:
+        description: Event description (optional)
+        required: false
+        type: string
+      promote_sole_user:
+        description: Also promote the sole user to organizer (first-time setup)
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+
+jobs:
+  create:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Write service account credentials
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$HOME/sa.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$HOME/sa.json" >> "$GITHUB_ENV"
+      - name: Create event
+        env:
+          EVENT_TITLE: ${{ inputs.title }}
+          EVENT_DESCRIPTION: ${{ inputs.description }}
+          PROMOTE_SOLE_USER: ${{ inputs.promote_sole_user }}
+          FIREBASE_PROJECT_ID: ner-dead-pool
+        run: node scripts/create-event.mjs
