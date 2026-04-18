@@ -25,6 +25,11 @@ export function App() {
   const { entries, loading: leaderboardLoading } = useLeaderboard();
   const [signInError, setSignInError] = useState<string | null>(null);
   const [redirectStatus, setRedirectStatus] = useState<string>("checking");
+  const [initialUrl] = useState(() =>
+    typeof window === "undefined"
+      ? ""
+      : `${window.location.pathname}${window.location.search}${window.location.hash}`
+  );
 
   useEffect(() => {
     consumePendingRedirect(auth)
@@ -68,10 +73,21 @@ export function App() {
           Bejelentkezési hiba: {signInError}
         </p>
       )}
-      <p className="muted" data-testid="auth-debug" style={{ fontSize: "0.75rem" }}>
-        auth: {user ? `signed-in (${user.uid})` : "signed-out"} ·
-        redirect: {redirectStatus}
-      </p>
+      <pre
+        className="muted"
+        data-testid="auth-debug"
+        style={{
+          fontSize: "0.7rem",
+          whiteSpace: "pre-wrap",
+          wordBreak: "break-all",
+        }}
+      >
+        auth: {user ? `signed-in (${user.uid})` : "signed-out"}{"\n"}
+        redirect: {redirectStatus}{"\n"}
+        currentUser: {auth.currentUser?.uid ?? "(none)"}{"\n"}
+        landed at: {initialUrl || "(n/a)"}{"\n"}
+        authDomain: {auth.app.options.authDomain}
+      </pre>
       {!user ? (
         <main>
           <LoginView onSignIn={handleSignIn} />
